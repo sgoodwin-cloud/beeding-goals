@@ -181,7 +181,7 @@
   <details class="guide" id="rvGuide" open>
     <summary>What the numbers mean</summary>
     <ol id="rvGuideList"></ol>
-    <div class="rules">Six is where everyone starts; move up or down from there. It's an absolute scale: judge the standard of play, not the player's usual level. Effort and attitude count as well as skill. Don't mark anyone down for a goalkeeper error or defensive mistake we wouldn't normally put against a player.</div>
+    <div class="rules">Everyone starts on 6; move a player up or down only if their game was better or worse than solid. It's an absolute scale: judge the standard of play, not the player's usual level. Effort and attitude count as well as skill. Don't mark anyone down for a goalkeeper error or defensive mistake we wouldn't normally put against a player.</div>
   </details>
   <div id="rvPlayers"></div>
   <div class="rbar" id="rvBar">
@@ -284,7 +284,7 @@
 
 <script>
 'use strict';
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.2.3';
 const STORE_KEY = 'beedingGoalLog.v1';
 
 // Fallback lists, copied from the sheet's Lists and Matches tabs. "Refresh" replaces them.
@@ -708,6 +708,8 @@ document.getElementById('ssShare').onclick = async () => {
 
 // ---------- Ratings ----------
 const scaleBy = Object.fromEntries(RATING_SCALE.map(r => [r[0], r]));
+const DEFAULT_RATING = 6;
+const rOf = x => (x.r == null ? DEFAULT_RATING : x.r); // untouched players count as 6
 let rvKey = null;
 function ratingMatches() {
   return [...state.lists.matches].sort((a, b) => b.key.localeCompare(a.key));
@@ -748,12 +750,12 @@ function renderRatings() {
     ((f.played && f.played.length) ? ' · players not on the match log are marked "Didn\'t play"' : '');
   const rec = ratingFor(rvKey); save();
   box.innerHTML = state.lists.players.map(p => {
-    const x = rec.players[p], dnp = isDnp(rvKey, p); const sc = x.r ? scaleBy[x.r] : null;
-    return `<div class="rp${dnp ? ' dnp' : x.r ? ' done' : ''}" data-p="${esc(p)}">
+    const x = rec.players[p], dnp = isDnp(rvKey, p), r = rOf(x); const sc = scaleBy[r];
+    return `<div class="rp${dnp ? ' dnp' : r !== DEFAULT_RATING ? ' done' : ''}" data-p="${esc(p)}">
       <div class="row1"><div class="name">${esc(p)}</div>
         <button class="pill${dnp ? ' on' : ''}" data-act="dnp">Didn't play</button></div>
-      ${dnp ? '' : `<div class="lab">${sc ? `<b>${sc[0]} – ${esc(sc[1])}.</b> ${esc(sc[2])}` : 'Tap a rating'}</div>
-      <div class="nums">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-n="${n}" class="${x.r === n ? 'sel' : ''}">${n}</button>`).join('')}</div>
+      ${dnp ? '' : `<div class="lab"><b>${sc[0]} – ${esc(sc[1])}.</b> ${esc(sc[2])}</div>
+      <div class="nums">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-n="${n}" class="${r === n ? 'sel' : ''}">${n}</button>`).join('')}</div>
       <div class="cmt">${x.c || x.showC ? `<input type="text" data-act="c" value="${esc(x.c)}" placeholder="Comment (optional)" autocomplete="off">` : '<button class="pill" data-act="addc">+ Comment</button>'}</div>`}
     </div>`;
   }).join('');
@@ -761,9 +763,9 @@ function renderRatings() {
 }
 function renderRatingBar() {
   const rec = ratingFor(rvKey), ps = state.lists.players;
-  const dnp = ps.filter(p => isDnp(rvKey, p)).length, done = ps.filter(p => !isDnp(rvKey, p) && rec.players[p].r).length;
-  const todo = ps.length - dnp - done;
-  document.getElementById('rvProg').innerHTML = `<b>${done}</b> rated${todo ? ` · <b>${todo}</b> to go` : ''}${dnp ? ` · ${dnp} didn't play` : ''}`;
+  const dnp = ps.filter(p => isDnp(rvKey, p)).length, playing = ps.length - dnp;
+  const moved = ps.filter(p => !isDnp(rvKey, p) && rOf(rec.players[p]) !== DEFAULT_RATING).length;
+  document.getElementById('rvProg').innerHTML = `<b>${playing}</b> to send · <b>${moved}</b> moved off 6${dnp ? ` · ${dnp} didn't play` : ''}`;
   const st = document.getElementById('rvStatus');
   if (!st.dataset.live) {
     if (rec.sentAt) { st.className = 'status ' + (rec.changed ? 'err' : 'ok');
@@ -776,7 +778,7 @@ document.getElementById('rvPlayers').addEventListener('click', e => {
   const card = e.target.closest('.rp'); if (!card) return;
   const rec = ratingFor(rvKey), x = rec.players[card.dataset.p];
   const nb = e.target.closest('[data-n]'), act = e.target.closest('[data-act]');
-  if (nb) { const n = Number(nb.dataset.n); x.r = x.r === n ? null : n; }
+  if (nb) { const n = Number(nb.dataset.n); x.r = n; }
   else if (act && act.dataset.act === 'dnp') { x.dnp = !isDnp(rvKey, card.dataset.p); }
   else if (act && act.dataset.act === 'addc') { x.showC = true; }
   else return;
@@ -795,9 +797,7 @@ document.getElementById('rvSend').onclick = async () => {
   if (!state.url) { st.className = 'status err'; st.textContent = "This phone isn't linked to the sheet yet (⚙ → Sheet link)."; return; }
   if (!state.coach) { openWho(); return; }
   const rec = ratingFor(rvKey), ps = state.lists.players;
-  const todo = ps.filter(p => !isDnp(rvKey, p) && !rec.players[p].r);
-  if (todo.length && !confirm(`${todo.join(', ')} ${todo.length > 1 ? 'have' : 'has'} no rating. Send the others anyway? (Mark anyone who didn't play as "Didn't play".)`)) return;
-  const ratings = ps.filter(p => !isDnp(rvKey, p) && rec.players[p].r).map(p => ({ player: p, rating: rec.players[p].r, comment: (rec.players[p].c || '').trim() }));
+  const ratings = ps.filter(p => !isDnp(rvKey, p)).map(p => ({ player: p, rating: rOf(rec.players[p]), comment: (rec.players[p].c || '').trim() }));
   if (!ratings.length) { st.className = 'status err'; st.textContent = 'Nothing to send yet.'; return; }
   st.dataset.live = '1'; st.className = 'status'; st.textContent = 'Sending…';
   try {

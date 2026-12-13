@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump CACHE when any app file changes.
-const CACHE = 'beeding-goal-log-v1.2.2';
+const CACHE = 'beeding-goal-log-v1.2.3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
