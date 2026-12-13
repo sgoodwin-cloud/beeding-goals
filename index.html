@@ -136,6 +136,11 @@
   .result p { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
   .result .btns { display: grid; gap: 8px; }
   .btn.busy { opacity: .7; pointer-events: none; }
+  .banner { border-radius: 12px; padding: 12px 14px; margin: 10px 0; font-size: 14px; line-height: 1.4; border: 1.5px solid; }
+  .banner b.t { display: block; font-size: 16px; margin-bottom: 2px; }
+  .banner.sent { background: #e7f5ec; border-color: #7cc59a; color: #14532d; }
+  .banner.changed { background: var(--amber-bg); border-color: var(--amber); color: #6b4700; }
+  .banner.elsewhere { background: #eef3ff; border-color: #9db5f0; color: #1e3a8a; }
   .toast { position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 24px); transform: translateX(-50%); background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 30; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 </style>
 </head>
@@ -187,6 +192,7 @@
   <label class="field" for="rvMatch">Match</label>
   <select id="rvMatch"></select>
   <div class="hint" id="rvRated"></div>
+  <div class="banner hidden" id="rvBanner"></div>
   <details class="guide" id="rvGuide">
     <summary>What the numbers mean</summary>
     <ol id="rvGuideList"></ol>
@@ -306,7 +312,7 @@
 
 <script>
 'use strict';
-const APP_VERSION = '1.2.6';
+const APP_VERSION = '1.2.7';
 const STORE_KEY = 'beedingGoalLog.v1';
 
 // Fallback lists, copied from the sheet's Lists and Matches tabs. "Refresh" replaces them.
@@ -806,7 +812,25 @@ function renderRatings() {
   }).join('');
   renderRatingBar();
 }
+function renderBanner() {
+  const b = document.getElementById('rvBanner'), rec = ratingFor(rvKey);
+  const f = state.lists.matches.find(m => m.key === rvKey) || {};
+  const sentHere = !!rec.sentAt, sentElsewhere = !sentHere && (f.ratedBy || []).includes(state.coach);
+  const btn = document.getElementById('rvSend');
+  if (!btn.classList.contains('busy')) btn.textContent = (sentHere || sentElsewhere) ? 'Send again' : 'Send ratings';
+  if (sentHere && rec.changed) {
+    b.className = 'banner changed';
+    b.innerHTML = '<b class="t">You\'ve made changes since sending</b>The sheet still has your earlier ratings. Press <b>Send again</b> to replace them with these. Nothing will be duplicated.';
+  } else if (sentHere) {
+    b.className = 'banner sent';
+    b.innerHTML = `<b class="t">✓ Your ratings for this match have been sent</b>Sent ${esc(new Date(rec.sentAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}. To change any, edit them below and press <b>Send again</b>: your new ratings replace the old ones, nothing is duplicated.`;
+  } else if (sentElsewhere) {
+    b.className = 'banner elsewhere';
+    b.innerHTML = '<b class="t">✓ You\'ve already sent ratings for this match</b>They were sent from another phone, so they aren\'t shown here. Sending again from this phone replaces <i>all</i> of them with what you enter below.';
+  } else b.className = 'banner hidden';
+}
 function renderRatingBar() {
+  renderBanner();
   const rec = ratingFor(rvKey), ps = state.lists.players;
   const dnp = ps.filter(p => isDnp(rvKey, p)).length, done = ps.filter(p => !isDnp(rvKey, p) && rec.players[p].r).length;
   const todo = ps.length - dnp - done;
@@ -863,7 +887,7 @@ document.getElementById('rvSend').onclick = async () => {
     st.className = 'status err';
     st.textContent = 'Not sent yet — your ratings are saved on this phone.';
     showResult(false, 'Ratings not sent', failText(err), () => document.getElementById('rvSend').click());
-  } finally { delete st.dataset.live; setBusy(btn, false); }
+  } finally { delete st.dataset.live; setBusy(btn, false); renderBanner(); }
 };
 document.getElementById('rvSettings').onclick = openSettings;
 
