@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Beeding">
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Beeding Goals &amp; Ratings</title>
+<style>
+  :root {
+    --navy: #14213d; --ink: #111; --muted: #5b6270; --line: #d9dde4; --bg: #f4f5f7; --card: #fff;
+    --for: #1f8a4c; --for-dark: #15693a; --against: #c0392b; --against-dark: #962d22;
+    --amber: #f0a500; --amber-bg: #fff4d6; --blue: #2563eb;
+    --safe-top: env(safe-area-inset-top); --safe-bottom: env(safe-area-inset-bottom);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { padding: calc(var(--safe-top) + 8px) 12px calc(var(--safe-bottom) + 16px); -webkit-user-select: none; user-select: none; }
+  button { font: inherit; border: 0; cursor: pointer; color: inherit; }
+  .hidden { display: none !important; }
+
+  header { display: flex; align-items: center; gap: 8px; }
+  header .fixture { flex: 1; min-width: 0; }
+  header .fixture .opp { font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .fixture .date { color: var(--muted); font-size: 13px; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-size: 20px; }
+
+  .score { display: flex; justify-content: center; align-items: baseline; gap: 14px; margin: 10px 0 6px; }
+  .score .n { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .score .dash { font-size: 34px; color: var(--muted); }
+  .score .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; text-align: center; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin: 10px 0; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border-radius: 12px; font-weight: 700; background: var(--navy); color: #fff; }
+  .btn.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .btn.warn { background: var(--against); }
+  .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
+  .btn:disabled { opacity: .4; }
+
+  .goal-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .goal-btns button { height: 120px; border-radius: 18px; color: #fff; font-size: 22px; font-weight: 800; letter-spacing: .02em; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .goal-btns button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+  .goal-btns .for { background: var(--for); }
+  .goal-btns .against { background: var(--against); }
+  .goal-btns small { display: block; font-size: 13px; font-weight: 600; opacity: .85; margin-top: 4px; }
+
+  .events h2, .sheet h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 2px 6px; }
+  .ev { display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; }
+  .ev .min { font-weight: 800; font-size: 18px; min-width: 40px; font-variant-numeric: tabular-nums; }
+  .ev .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .ev .body { flex: 1; min-width: 0; }
+  .ev .who { font-weight: 700; }
+  .ev .how { color: var(--muted); font-size: 14px; }
+  .ev.pending { background: var(--amber-bg); border-color: var(--amber); }
+  .ev .flag { font-size: 12px; font-weight: 700; color: #8a5a00; }
+  .empty { color: var(--muted); text-align: center; padding: 16px; font-size: 14px; }
+
+  .ft-actions { display: grid; gap: 8px; }
+  .status { font-size: 14px; color: var(--muted); text-align: center; margin-top: 6px; min-height: 1.3em; }
+  .status.ok { color: var(--for-dark); font-weight: 600; }
+  .status.err { color: var(--against-dark); font-weight: 600; }
+
+  /* Full-screen sheets */
+  .sheet { position: fixed; inset: 0; background: var(--bg); z-index: 10; overflow-y: auto; -webkit-overflow-scrolling: touch;
+           padding: calc(var(--safe-top) + 8px) 12px calc(var(--safe-bottom) + 96px); }
+  .sheet .top { display: flex; align-items: center; gap: 10px; position: sticky; top: calc(-1 * var(--safe-top) - 8px); background: var(--bg); padding: 8px 0; z-index: 2; }
+  .sheet .top .title { flex: 1; font-size: 20px; font-weight: 800; }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper button { width: 40px; height: 40px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 22px; font-weight: 700; }
+  .stepper .val { font-size: 22px; font-weight: 800; min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .chips.two { grid-template-columns: repeat(2, 1fr); }
+  .chip { min-height: 50px; padding: 6px; border-radius: 12px; background: var(--card); border: 1.5px solid var(--line); font-weight: 600; font-size: 15px; line-height: 1.15; }
+  .chip.sel { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .chip.alt { font-style: italic; }
+  .sheet .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 10px 12px calc(var(--safe-bottom) + 10px); background: rgba(244,245,247,.96); border-top: 1px solid var(--line); z-index: 3; }
+  .sheet .bar .btn { flex: 1; }
+  input[type=text], input[type=url] { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; -webkit-user-select: text; user-select: text; }
+  label.field { display: block; margin: 12px 2px 6px; font-weight: 600; font-size: 14px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 2px; }
+  .fixture-opt { display: block; width: 100%; text-align: left; padding: 12px; margin-bottom: 6px; border-radius: 12px; background: var(--card); border: 1.5px solid var(--line); }
+  .fixture-opt.sel { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+  .fixture-opt .d { color: var(--muted); font-size: 13px; }
+  .stepper .val { background: none; border: 0; width: auto; height: auto; text-decoration: underline dotted; text-underline-offset: 4px; }
+  .mk-display { text-align: center; font-size: 88px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 16px 0 4px; min-height: 100px; }
+  .mk-display .mk-unit { color: var(--muted); }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .keypad button { height: 72px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); font-size: 30px; font-weight: 700; }
+  .keypad button:active { background: #e8ebf0; }
+  .keypad button.ok { background: var(--navy); color: #fff; border-color: var(--navy); font-size: 24px; }
+  .keypad button.ok:disabled { opacity: .35; }
+  body { padding-bottom: calc(var(--safe-bottom) + 84px); }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: var(--safe-bottom); z-index: 5; }
+  .tabbar button { flex: 1; height: 58px; font-weight: 700; color: var(--muted); font-size: 15px; background: none; }
+  .tabbar button.on { color: var(--navy); box-shadow: inset 0 3px 0 var(--navy); }
+  select { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  details.guide { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+  details.guide summary { font-weight: 700; cursor: pointer; }
+  details.guide ol { padding-left: 0; list-style: none; margin: 8px 0; }
+  details.guide li { padding: 5px 0; border-top: 1px solid #eef0f3; font-size: 14px; }
+  details.guide li b { display: inline-block; min-width: 26px; }
+  details.guide .rules { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .rp { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+  .rp.done { border-color: #9fd3b2; }
+  .rp.dnp { opacity: .55; }
+  .rp .row1 { display: flex; align-items: center; gap: 8px; }
+  .rp .name { font-weight: 800; font-size: 17px; flex: 1; }
+  .rp .lab { font-size: 13px; color: var(--muted); min-height: 1.2em; margin: 2px 0 6px; }
+  .rp .lab b { color: var(--ink); }
+  .nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .nums button { height: 44px; border-radius: 10px; background: #f6f7f9; border: 1.5px solid var(--line); font-size: 18px; font-weight: 700; }
+  .nums button.sel { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .pill { font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 999px; background: #f0f1f4; border: 1px solid var(--line); }
+  .pill.on { background: #555; color: #fff; border-color: #555; }
+  .rp .cmt { margin-top: 8px; }
+  .rp .cmt input { font-size: 15px; padding: 9px 10px; }
+  .rbar { position: fixed; left: 0; right: 0; bottom: calc(var(--safe-bottom) + 59px); display: flex; gap: 10px; align-items: center; padding: 10px 12px; background: rgba(244,245,247,.97); border-top: 1px solid var(--line); z-index: 4; }
+  .rbar .prog { flex: 1; font-size: 14px; color: var(--muted); }
+  .rbar .prog b { color: var(--ink); }
+  #ratingsView { padding-bottom: 70px; }
+  .whoami { color: var(--muted); font-size: 13px; }
+  .coach-opt { display: block; width: 100%; text-align: left; padding: 16px; margin-bottom: 8px; border-radius: 12px; background: var(--card); border: 1.5px solid var(--line); font-size: 18px; font-weight: 700; }
+  .toast { position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 24px); transform: translateX(-50%); background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 30; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+</style>
+</head>
+<body>
+
+<!-- Goals view -->
+<div id="main">
+  <header>
+    <div class="fixture">
+      <div class="opp" id="hdrOpp">No fixture chosen</div>
+      <div class="date" id="hdrDate">Tap ⚙ to pick the match</div>
+    </div>
+    <button class="icon-btn" id="btnSettings" aria-label="Settings">⚙</button>
+  </header>
+
+  <div class="score">
+    <div><div class="n" id="scoreFor">0</div><div class="lbl">Beeding</div></div>
+    <div class="dash">–</div>
+    <div><div class="n" id="scoreAgainst">0</div><div class="lbl">Them</div></div>
+  </div>
+
+  <div class="goal-btns">
+    <button class="for" id="btnFor">GOAL<small>for us</small></button>
+    <button class="against" id="btnAgainst">GOAL<small>against</small></button>
+  </div>
+
+  <div class="events">
+    <h2>Goals</h2>
+    <div id="eventList"></div>
+  </div>
+
+  <div class="card ft-actions" id="ftActions">
+    <button class="btn" id="btnSend">Send to sheet</button>
+    <button class="btn secondary" id="btnCopy">Copy rows for the Events tab</button>
+    <button class="btn secondary" id="btnNewMatch">Start a new match</button>
+    <div class="status" id="sendStatus"></div>
+  </div>
+</div>
+
+<!-- Ratings view -->
+<div id="ratingsView" class="hidden">
+  <header>
+    <div class="fixture">
+      <div class="opp">Player ratings</div>
+      <div class="whoami" id="rvWho"></div>
+    </div>
+    <button class="icon-btn" id="rvSettings" aria-label="Settings">⚙</button>
+  </header>
+  <label class="field" for="rvMatch">Match</label>
+  <select id="rvMatch"></select>
+  <div class="hint" id="rvRated"></div>
+  <details class="guide" id="rvGuide">
+    <summary>What the numbers mean</summary>
+    <ol id="rvGuideList"></ol>
+    <div class="rules">Six is where everyone starts; move up or down from there. It's an absolute scale: judge the standard of play, not the player's usual level. Effort and attitude count as well as skill. Don't mark anyone down for a goalkeeper error or defensive mistake we wouldn't normally put against a player.</div>
+  </details>
+  <div id="rvPlayers"></div>
+  <div class="rbar" id="rvBar">
+    <div class="prog" id="rvProg"></div>
+    <button class="btn" id="rvSend">Send ratings</button>
+  </div>
+  <div class="status" id="rvStatus"></div>
+</div>
+
+<nav class="tabbar" id="tabbar">
+  <button data-view="goals" id="tabGoals">Goals</button>
+  <button data-view="ratings" id="tabRatings">Ratings</button>
+</nav>
+
+<!-- Who are you -->
+<div class="sheet hidden" id="whoSheet">
+  <div class="top"><div class="title">Who's rating?</div></div>
+  <div id="whoSetup" class="hidden">
+    <div class="hint">This phone isn't linked to the team sheet yet. Paste the setup link Stuart sent you (or the Apps Script URL), then tap Link.</div>
+    <input type="url" id="whoUrl" placeholder="Paste the setup link" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div style="margin-top:8px"><button class="btn" id="whoLink">Link</button></div>
+    <div class="status" id="whoStatus"></div>
+  </div>
+  <div class="hint">Pick your name. Your ratings are sent under it, and only the coaches can see them in the sheet.</div>
+  <div id="whoList"></div>
+</div>
+
+<!-- Goal details sheet -->
+<div class="sheet hidden" id="goalSheet">
+  <div class="top">
+    <div class="title" id="gsTitle">Goal</div>
+    <div class="stepper">
+      <button id="gsMinDown" aria-label="Earlier minute">−</button>
+      <button class="val" id="gsMin" aria-label="Change minute">1'</button>
+      <button id="gsMinUp" aria-label="Later minute">+</button>
+    </div>
+  </div>
+  <div id="gsForFields">
+    <h3>Scorer</h3>
+    <div class="chips" id="gsScorer"></div>
+    <h3 id="gsAssistHd">Assist</h3>
+    <div class="chips" id="gsAssist"></div>
+  </div>
+  <h3 id="gsHowHd">How it came about</h3>
+  <div class="hint">What created the chance, not how it was finished.</div>
+  <div class="chips two" id="gsHow"></div>
+  <label class="field" for="gsNote">Note (optional)</label>
+  <input type="text" id="gsNote" placeholder="e.g. great switch from Rafe" autocomplete="off">
+  <div style="margin-top:16px"><button class="btn warn small" id="gsDelete">Delete this goal</button></div>
+  <div class="bar">
+    <button class="btn secondary" id="gsLater">Finish later</button>
+    <button class="btn" id="gsSave">Save</button>
+  </div>
+</div>
+
+<!-- Minute keypad -->
+<div class="sheet hidden" id="minSheet">
+  <div class="top">
+    <div class="title" id="mkTitle">What minute?</div>
+    <button class="btn secondary small" id="mkCancel">Cancel</button>
+  </div>
+  <div class="mk-display"><span id="mkVal"></span><span class="mk-unit">'</span></div>
+  <div class="hint" id="mkHint" style="text-align:center"></div>
+  <div class="keypad" id="keypad">
+    <button>1</button><button>2</button><button>3</button>
+    <button>4</button><button>5</button><button>6</button>
+    <button>7</button><button>8</button><button>9</button>
+    <button data-k="back" aria-label="Delete">⌫</button><button>0</button><button data-k="ok" class="ok">OK</button>
+  </div>
+</div>
+
+<!-- Settings sheet -->
+<div class="sheet hidden" id="settingsSheet">
+  <div class="top">
+    <div class="title">Match &amp; settings</div>
+    <button class="btn small" id="ssDone">Done</button>
+  </div>
+  <h3>Fixture</h3>
+  <div id="ssFixtures"></div>
+  <button class="btn secondary small" id="ssRefresh">Refresh squad, coaches &amp; fixtures from the sheet</button>
+  <div class="status" id="ssRefreshStatus"></div>
+
+  <h3>Sheet link</h3>
+  <label class="field" for="ssUrl">Apps Script web app URL</label>
+  <input type="url" id="ssUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="hint">From Extensions → Apps Script → Deploy in the Match Log sheet. Needed for sending and refreshing; everything else works without it.</div>
+
+  <h3>You</h3>
+  <div class="hint" id="ssWho"></div>
+  <button class="btn secondary small" id="ssChangeWho">Change who's using this phone</button>
+  <label class="field" style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="ssShowGoals" style="width:22px;height:22px"> Show goal logging on this phone</label>
+  <h3>Other coaches</h3>
+  <div class="hint">Send them this link. When they open it in Safari and Add to Home Screen, their phone is linked to the sheet automatically.</div>
+  <button class="btn secondary small" id="ssShare">Share the setup link</button>
+
+  <h3>This match</h3>
+  <button class="btn warn small" id="ssReset">Clear this match's goals</button>
+  <div class="hint" id="ssVersion"></div>
+</div>
+
+<script>
+'use strict';
+const APP_VERSION = '1.2.0';
+const STORE_KEY = 'beedingGoalLog.v1';
+
+// Fallback lists, copied from the sheet's Lists and Matches tabs. "Refresh" replaces them.
+const DEFAULT_LISTS = {
+  players: ['Albert','Aodhfin','Arthur K','Ben','Bertie','Dexter','Elliot','Harry B','Harry H','Jacs','Mason','Rafe','Thomas'],
+  goalTypes: ['Passing move','Counter-attack','High press / turnover','Individual run','Cross or cutback','Long shot','Rebound / second ball','Mistake','Corner','Free kick','Penalty','Throw-in','Other'],
+  matches: [
+    { key: '2026-12-12', opponent: 'Hassocks Juniors U12 Robins', competition: 'League', venue: 'Away', length: 60 },
+    { key: '2027-01-16', opponent: 'Lower Beeding & Handcross', competition: 'League', venue: 'Home', length: 60 },
+    { key: '2027-01-23', opponent: 'Storrington Community Swans', competition: 'Cup', venue: 'Home', length: 60 }
+  ],
+  coaches: ['Stuart', 'Coach 2', 'Coach 3'],
+  refreshedAt: null
+};
+const RATING_SCALE = [
+  [10, 'Exceptional', "Ran the game, and you'll still be talking about it for a long time."],
+  [9, 'Outstanding', 'The clear standout, and decisive in the result.'],
+  [8, 'Excellent', 'Among the best on the pitch, with a real impact on the game.'],
+  [7, 'Very good', 'Consistently good on and off the ball, with several moments of real quality.'],
+  [6, 'Good', 'Did their job well, was reliable and stuck to the plan. The normal score for a solid game.'],
+  [5, 'Steady', 'Fine, but quiet, with good and bad mixed.'],
+  [4, 'Below par', 'A tough day: struggled to get into the game or made a few costly errors.'],
+  [3, 'Struggled', 'Off the pace for most of the game and found it hard going.'],
+  [2, 'Very difficult', 'Barely in the game.'],
+  [1, "Didn't engage", 'Kept for real effort or attitude problems, not for a bad day.']
+];
+const OWN_GOAL = 'Own goal';
+
+// ---------- State ----------
+function freshMatch(fixture) {
+  return {
+    key: fixture ? fixture.key : null,
+    opponent: fixture ? fixture.opponent : '',
+    length: fixture ? (Number(fixture.length) || 60) : 60,
+    events: [],
+    sentAt: null, changedSinceSend: false
+  };
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (s && s.match && s.lists) {
+      s.ratings = s.ratings || {};
+      if (!s.lists.coaches) s.lists.coaches = DEFAULT_LISTS.coaches.slice();
+      return s;
+    }
+  } catch (e) {}
+  const lists = JSON.parse(JSON.stringify(DEFAULT_LISTS));
+  return { url: '', lists, match: freshMatch(defaultFixture(lists.matches)), ratings: {}, coach: null, showGoals: null, view: null };
+}
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
+let state = load();
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function defaultFixture(matches) {
+  const sorted = [...matches].sort((a, b) => a.key.localeCompare(b.key));
+  const t = todayKey();
+  return sorted.find(m => m.key >= t) || sorted[sorted.length - 1] || null;
+}
+function prettyDate(key) {
+  if (!key) return '';
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+function ukDate(key) { const [y, m, d] = key.split('-'); return `${d}/${m}/${y}`; }
+
+// ---------- Minute keypad ----------
+// onDone(minute) is called with a number 1..length, or not at all if cancelled.
+let keypad = null; // { value, onDone }
+function askMinute(title, current, onDone) {
+  keypad = { value: current ? String(current) : '', onDone };
+  document.getElementById('mkTitle').textContent = title;
+  const last = sortedEvents().slice(-1)[0];
+  document.getElementById('mkHint').textContent = last ? `Last goal logged: ${last.minute}'` : `Minutes run 1–${state.match.length}. Round up: 29:30 is 30.`;
+  document.getElementById('minSheet').classList.remove('hidden');
+  renderKeypad();
+}
+function renderKeypad() {
+  const v = Number(keypad.value);
+  document.getElementById('mkVal').textContent = keypad.value || '–';
+  document.querySelector('#keypad .ok').disabled = !(v >= 1 && v <= state.match.length);
+}
+document.getElementById('keypad').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !keypad) return;
+  const k = b.dataset.k;
+  if (k === 'back') keypad.value = keypad.value.slice(0, -1);
+  else if (k === 'ok') {
+    const v = Number(keypad.value); if (!(v >= 1 && v <= state.match.length)) return;
+    const done = keypad.onDone; keypad = null;
+    document.getElementById('minSheet').classList.add('hidden');
+    done(v); return;
+  } else if (keypad.value.length < 2) keypad.value = (keypad.value + b.textContent).replace(/^0+/, '');
+  renderKeypad();
+});
+document.getElementById('mkCancel').onclick = () => { keypad = null; document.getElementById('minSheet').classList.add('hidden'); };
+
+// ---------- Events ----------
+function isPending(ev) {
+  if (ev.kind === 'against') return !ev.how;
+  return !ev.scorer || ev.assist === null || !ev.how;
+}
+function sortedEvents() { return [...state.match.events].sort((a, b) => a.minute - b.minute || a.created - b.created); }
+function addGoal(kind) {
+  const m = state.match;
+  if (!m.key) { openSettings(); toast('Pick the fixture first'); return; }
+  askMinute(kind === 'for' ? 'Our goal — what minute?' : 'Conceded — what minute?', null, minute => {
+    const ev = { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), created: Date.now(), kind,
+                 minute, scorer: '', assist: kind === 'for' ? null : '', how: '', note: '' };
+    m.events.push(ev); markChanged(); save(); renderAll();
+    openGoal(ev.id);
+  });
+}
+function markChanged() { if (state.match.sentAt) state.match.changedSinceSend = true; }
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function renderEvents() {
+  const list = document.getElementById('eventList');
+  const evs = sortedEvents();
+  if (!evs.length) { list.innerHTML = '<div class="empty">No goals yet. Tap a big button the moment one goes in; the details can wait.</div>'; return; }
+  list.innerHTML = evs.map(ev => {
+    const pending = isPending(ev);
+    let who, how = ev.how || '';
+    if (ev.kind === 'for') {
+      who = ev.scorer ? esc(ev.scorer) : 'Our goal';
+      if (ev.assist) who += ` <span style="font-weight:400;color:var(--muted)">(${esc(ev.assist)})</span>`;
+    } else who = 'Conceded';
+    return `<div class="ev${pending ? ' pending' : ''}" data-id="${ev.id}">
+      <div class="min">${ev.minute}'</div>
+      <div class="dot" style="background:${ev.kind === 'for' ? 'var(--for)' : 'var(--against)'}"></div>
+      <div class="body"><div class="who">${who}</div>
+        <div class="how">${esc(how)}${ev.note ? ' · ' + esc(ev.note) : ''}</div>
+        ${pending ? '<div class="flag">Needs details — tap to finish</div>' : ''}</div>
+    </div>`;
+  }).join('');
+}
+function renderScore() {
+  const evs = state.match.events;
+  document.getElementById('scoreFor').textContent = evs.filter(e => e.kind === 'for').length;
+  document.getElementById('scoreAgainst').textContent = evs.filter(e => e.kind === 'against').length;
+}
+function renderHeader() {
+  const m = state.match;
+  document.getElementById('hdrOpp').textContent = m.key ? 'v ' + m.opponent : 'No fixture chosen';
+  document.getElementById('hdrDate').textContent = m.key ? prettyDate(m.key) : 'Tap ⚙ to pick the match';
+}
+function renderFt() {
+  const m = state.match;
+  document.getElementById('ftActions').classList.toggle('hidden', !m.events.length);
+  const st = document.getElementById('sendStatus');
+  if (m.sentAt && !st.dataset.live) {
+    st.className = 'status ' + (m.changedSinceSend ? 'err' : 'ok');
+    st.textContent = m.changedSinceSend ? 'Changed since it was sent — send again to update the sheet.' :
+      'Sent to the sheet at ' + new Date(m.sentAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '.';
+  } else if (!st.dataset.live) { st.textContent = ''; st.className = 'status'; }
+}
+function renderAll() { renderHeader(); renderScore(); renderEvents(); renderFt(); }
+
+// ---------- Goal sheet ----------
+function scrollToSection(id) {
+  const sheet = document.getElementById('goalSheet'), el = document.getElementById(id);
+  const top = el.getBoundingClientRect().top - sheet.getBoundingClientRect().top + sheet.scrollTop - 70;
+  sheet.scrollTo({ top, behavior: 'smooth' });
+}
+let editing = null; // { id, draft }
+function openGoal(id) {
+  const ev = state.match.events.find(e => e.id === id); if (!ev) return;
+  editing = { id, draft: { ...ev } };
+  document.getElementById('goalSheet').classList.remove('hidden');
+  document.getElementById('goalSheet').scrollTop = 0;
+  document.getElementById('gsNote').value = ev.note || '';
+  renderGoalSheet();
+}
+function chipHtml(value, label, selected, alt) {
+  return `<button class="chip${selected ? ' sel' : ''}${alt ? ' alt' : ''}" data-v="${esc(value)}">${esc(label)}</button>`;
+}
+function renderGoalSheet() {
+  const d = editing.draft, players = state.lists.players;
+  document.getElementById('gsTitle').textContent = d.kind === 'for' ? 'Our goal' : 'Conceded';
+  document.getElementById('gsTitle').style.color = d.kind === 'for' ? 'var(--for-dark)' : 'var(--against-dark)';
+  document.getElementById('gsMin').textContent = d.minute + "'";
+  document.getElementById('gsForFields').classList.toggle('hidden', d.kind !== 'for');
+  if (d.kind === 'for') {
+    document.getElementById('gsScorer').innerHTML = players.map(p => chipHtml(p, p, d.scorer === p)).join('') + chipHtml(OWN_GOAL, 'Own goal (theirs)', d.scorer === OWN_GOAL, true);
+    document.getElementById('gsAssist').innerHTML = chipHtml('', 'No assist', d.assist === '', true) +
+      players.filter(p => p !== d.scorer).map(p => chipHtml(p, p, d.assist === p)).join('');
+  }
+  document.getElementById('gsHow').innerHTML = state.lists.goalTypes.map(t => chipHtml(t, t, d.how === t)).join('');
+}
+function closeGoal(commit) {
+  if (commit && editing) {
+    const i = state.match.events.findIndex(e => e.id === editing.id);
+    if (i >= 0) { editing.draft.note = document.getElementById('gsNote').value.trim(); state.match.events[i] = editing.draft; markChanged(); save(); }
+  }
+  editing = null;
+  document.getElementById('gsNote').blur();
+  document.getElementById('goalSheet').classList.add('hidden');
+  renderAll();
+}
+document.getElementById('gsScorer').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const d = editing.draft; d.scorer = d.scorer === b.dataset.v ? '' : b.dataset.v;
+  if (d.assist === d.scorer) d.assist = null;
+  renderGoalSheet();
+  if (d.scorer) scrollToSection('gsAssistHd');
+});
+document.getElementById('gsAssist').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const d = editing.draft; d.assist = d.assist === b.dataset.v ? null : b.dataset.v; renderGoalSheet();
+  if (d.assist !== null) scrollToSection('gsHowHd');
+});
+document.getElementById('gsHow').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const d = editing.draft; d.how = d.how === b.dataset.v ? '' : b.dataset.v; renderGoalSheet();
+});
+document.getElementById('gsMin').onclick = () => askMinute('Change the minute', editing.draft.minute, v => { editing.draft.minute = v; renderGoalSheet(); });
+document.getElementById('gsMinDown').onclick = () => { editing.draft.minute = Math.max(1, editing.draft.minute - 1); renderGoalSheet(); };
+document.getElementById('gsMinUp').onclick = () => { editing.draft.minute = Math.min(state.match.length, editing.draft.minute + 1); renderGoalSheet(); };
+document.getElementById('gsSave').onclick = () => closeGoal(true);
+document.getElementById('gsLater').onclick = () => closeGoal(true);
+document.getElementById('gsDelete').onclick = () => {
+  if (!confirm('Delete this goal?')) return;
+  state.match.events = state.match.events.filter(e => e.id !== editing.id); markChanged(); save();
+  editing = null; document.getElementById('goalSheet').classList.add('hidden'); renderAll();
+};
+
+// ---------- Settings ----------
+let pickedFixture = null;
+function openSettings() {
+  pickedFixture = state.match.key;
+  document.getElementById('ssUrl').value = state.url || '';
+  document.getElementById('ssVersion').textContent = 'Version ' + APP_VERSION + (state.lists.refreshedAt ? ' · lists refreshed ' + new Date(state.lists.refreshedAt).toLocaleDateString('en-GB') : ' · using built-in lists');
+  renderFixtures();
+  document.getElementById('ssWho').textContent = state.coach ? 'This phone is ' + state.coach + "'s." : 'No name picked yet.';
+  document.getElementById('ssShowGoals').checked = goalsEnabled();
+  document.getElementById('settingsSheet').classList.remove('hidden');
+}
+function renderFixtures() {
+  const t = todayKey();
+  const ms = [...state.lists.matches].sort((a, b) => a.key.localeCompare(b.key));
+  document.getElementById('ssFixtures').innerHTML = ms.map(f => `<button class="fixture-opt${pickedFixture === f.key ? ' sel' : ''}" data-k="${f.key}">
+      <div><b>${esc(f.opponent)}</b>${f.key === t ? ' · <span style="color:var(--for-dark);font-weight:700">today</span>' : ''}</div>
+      <div class="d">${prettyDate(f.key)} · ${esc(f.competition || '')} · ${esc(f.venue || '')}</div></button>`).join('')
+    || '<div class="empty">No fixtures. Add them to the Matches tab, then refresh.</div>';
+}
+document.getElementById('ssFixtures').addEventListener('click', e => {
+  const b = e.target.closest('.fixture-opt'); if (!b) return; pickedFixture = b.dataset.k; renderFixtures();
+});
+document.getElementById('ssDone').onclick = () => {
+  state.url = document.getElementById('ssUrl').value.trim();
+  state.showGoals = document.getElementById('ssShowGoals').checked;
+  if (!goalsEnabled()) state.view = 'ratings';
+  const m = state.match;
+  if (pickedFixture && pickedFixture !== m.key) {
+    const f = state.lists.matches.find(x => x.key === pickedFixture);
+    if (m.events.length) {
+      if (confirm('Move this match\'s goals to ' + f.opponent + ' (' + prettyDate(f.key) + ')?')) {
+        m.key = f.key; m.opponent = f.opponent; m.length = Number(f.length) || 60; markChanged();
+      }
+    } else state.match = freshMatch(f);
+  }
+  save(); document.getElementById('settingsSheet').classList.add('hidden'); renderAll(); renderView();
+};
+document.getElementById('ssReset').onclick = () => {
+  if (!confirm('Clear every goal for this match? This can\'t be undone.')) return;
+  const f = state.lists.matches.find(x => x.key === state.match.key);
+  state.match = freshMatch(f || null); save(); document.getElementById('settingsSheet').classList.add('hidden'); renderAll();
+};
+document.getElementById('ssRefresh').onclick = async () => {
+  const st = document.getElementById('ssRefreshStatus');
+  state.url = document.getElementById('ssUrl').value.trim(); save();
+  if (!state.url) { st.className = 'status err'; st.textContent = 'Add the Apps Script URL below first.'; return; }
+  st.className = 'status'; st.textContent = 'Refreshing…';
+  try {
+    const data = await fetchLists();
+    renderFixtures();
+    st.className = 'status ok'; st.textContent = `Got ${data.players.length} players, ${data.goalTypes.length} goal types, ${data.matches.length} fixtures.`;
+  } catch (err) {
+    st.className = 'status err'; st.textContent = 'Couldn\'t reach the sheet (' + err.message + '). The saved lists still work.';
+  }
+};
+
+async function fetchLists() {
+  const res = await fetch(state.url + (state.url.includes('?') ? '&' : '?') + 'action=lists', { cache: 'no-store' });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || 'The sheet said no');
+  state.lists = { players: data.players, goalTypes: data.goalTypes, coaches: data.coaches && data.coaches.length ? data.coaches : state.lists.coaches,
+                  matches: data.matches, refreshedAt: Date.now() };
+  save();
+  return data;
+}
+
+// ---------- Full time: send / copy ----------
+function rowsForSheet() {
+  return sortedEvents().map(ev => ({
+    minute: ev.minute, event: ev.kind === 'for' ? 'Goal for' : 'Goal against',
+    scorer: ev.kind === 'for' ? (ev.scorer || '') : '', assist: ev.kind === 'for' ? (ev.assist || '') : '',
+    how: ev.how || '', note: ev.note || ''
+  }));
+}
+async function sendToSheet(replace) {
+  const m = state.match, st = document.getElementById('sendStatus');
+  st.dataset.live = '1';
+  if (!state.url) { st.className = 'status err'; st.textContent = 'Add the Apps Script URL in ⚙ first, or use Copy rows.'; return; }
+  if (!m.events.length) { st.className = 'status err'; st.textContent = 'No goals to send.'; return; }
+  const pending = m.events.filter(isPending).length;
+  if (!replace && pending && !confirm(`${pending} goal${pending > 1 ? 's are' : ' is'} missing details. Send anyway? You can fill the gaps in the sheet.`)) return;
+  st.className = 'status'; st.textContent = 'Sending…';
+  try {
+    const res = await fetch(state.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'addEvents', date: m.key, replace: !!replace, events: rowsForSheet() }) });
+    const data = await res.json();
+    if (!data.ok && data.error === 'exists') {
+      if (confirm(`The Events tab already has ${data.count} goal${data.count > 1 ? 's' : ''} for ${prettyDate(m.key)}. Replace them with what's on the phone?`)) return sendToSheet(true);
+      st.className = 'status'; st.textContent = 'Not sent — nothing changed in the sheet.'; return;
+    }
+    if (!data.ok) throw new Error(data.error || 'The sheet said no');
+    m.sentAt = Date.now(); m.changedSinceSend = false; save();
+    st.className = 'status ok'; st.textContent = `Sent ${data.written} goal${data.written === 1 ? '' : 's'} to the Events tab${data.replaced ? ` (replaced ${data.replaced})` : ''}.`;
+  } catch (err) {
+    st.className = 'status err';
+    st.textContent = navigator.onLine === false ? 'No signal. Everything is saved on the phone — send it later, or use Copy rows.' : 'Couldn\'t send (' + err.message + '). It\'s all still saved on the phone.';
+  } finally { delete st.dataset.live; }
+}
+async function copyRows() {
+  const m = state.match;
+  const tsv = rowsForSheet().map(r => [ukDate(m.key), r.minute, r.event, r.scorer, r.assist, r.how].join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(tsv); toast('Copied. Paste into column A of the first empty row on Events.'); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = tsv; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Copied. Paste into column A of the first empty row on Events.'); } catch (e2) { alert(tsv); }
+    ta.remove();
+  }
+}
+document.getElementById('btnSend').onclick = () => sendToSheet(!!state.match.sentAt);
+document.getElementById('btnCopy').onclick = copyRows;
+document.getElementById('btnNewMatch').onclick = () => {
+  const m = state.match;
+  const unsent = m.events.length && (!m.sentAt || m.changedSinceSend);
+  if (!confirm(unsent ? 'This match hasn\'t been sent to the sheet. Start a new match anyway and lose it?' : 'Start a new match? This one is cleared from the phone.')) return;
+  const nextList = state.lists.matches.filter(f => f.key !== m.key);
+  state.match = freshMatch(defaultFixture(nextList.length ? nextList : state.lists.matches)); save(); renderAll(); openSettings();
+};
+
+// ---------- Wiring ----------
+document.getElementById('btnFor').onclick = () => addGoal('for');
+document.getElementById('btnAgainst').onclick = () => addGoal('against');
+document.getElementById('btnSettings').onclick = openSettings;
+document.getElementById('eventList').addEventListener('click', e => { const r = e.target.closest('.ev'); if (r) openGoal(r.dataset.id); });
+
+
+let toastTimer;
+function toast(msg) {
+  let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+}
+
+// ---------- Coaches, setup link, views ----------
+function goalsEnabled() {
+  if (state.showGoals === true || state.showGoals === false) return state.showGoals;
+  return !!state.coach && state.coach === state.lists.coaches[0];
+}
+function renderView() {
+  const goals = goalsEnabled();
+  if (!goals) state.view = 'ratings';
+  const v = state.view || (goals ? 'goals' : 'ratings');
+  document.getElementById('main').classList.toggle('hidden', v !== 'goals');
+  document.getElementById('ratingsView').classList.toggle('hidden', v !== 'ratings');
+  document.getElementById('tabbar').classList.toggle('hidden', !goals);
+  document.body.style.paddingBottom = goals ? '' : 'calc(var(--safe-bottom) + 24px)';
+  document.getElementById('rvBar').style.bottom = goals ? '' : 'var(--safe-bottom)';
+  document.getElementById('tabGoals').classList.toggle('on', v === 'goals');
+  document.getElementById('tabRatings').classList.toggle('on', v === 'ratings');
+  if (v === 'ratings') renderRatings();
+}
+document.getElementById('tabbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-view]'); if (!b) return;
+  state.view = b.dataset.view; save(); renderView(); window.scrollTo(0, 0);
+});
+
+function openWho() {
+  document.getElementById('whoSetup').classList.toggle('hidden', !!state.url);
+  document.getElementById('whoList').innerHTML = state.lists.coaches.map(c =>
+    `<button class="coach-opt" data-c="${esc(c)}">${esc(c)}${c === state.coach ? ' ✓' : ''}</button>`).join('');
+  document.getElementById('whoSheet').classList.remove('hidden');
+}
+document.getElementById('whoList').addEventListener('click', e => {
+  const b = e.target.closest('.coach-opt'); if (!b) return;
+  state.coach = b.dataset.c; state.showGoals = null; state.view = null; save();
+  document.getElementById('whoSheet').classList.add('hidden');
+  document.getElementById('settingsSheet').classList.add('hidden');
+  renderAll(); renderView();
+  if (goalsEnabled() && !state.match.key) openSettings();
+});
+function urlFromSetup(text) {
+  text = (text || '').trim();
+  try { const u = new URL(text); const s = u.searchParams.get('setup'); return s || text; } catch (e) { return text; }
+}
+document.getElementById('whoLink').onclick = async () => {
+  const st = document.getElementById('whoStatus');
+  const url = urlFromSetup(document.getElementById('whoUrl').value);
+  if (!/^https:\/\/script\.google\.com\//.test(url)) { st.className = 'status err'; st.textContent = "That doesn't look like the setup link."; return; }
+  state.url = url; save(); st.className = 'status'; st.textContent = 'Linking…';
+  try { await fetchLists(); st.className = 'status ok'; st.textContent = 'Linked.'; openWho(); }
+  catch (err) { st.className = 'status err'; st.textContent = "Couldn't reach the sheet (" + err.message + ').'; }
+};
+document.getElementById('ssChangeWho').onclick = openWho;
+document.getElementById('ssShare').onclick = async () => {
+  state.url = document.getElementById('ssUrl').value.trim() || state.url;
+  if (!state.url) { toast('Add the Apps Script URL first'); return; }
+  const link = location.origin + location.pathname + '?setup=' + encodeURIComponent(state.url);
+  const text = 'Upper Beeding player ratings: open this in Safari, then Share → Add to Home Screen.';
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Beeding ratings', text, url: link }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(link); toast('Setup link copied'); } catch (e) { prompt('Copy this link:', link); }
+};
+
+// ---------- Ratings ----------
+const scaleBy = Object.fromEntries(RATING_SCALE.map(r => [r[0], r]));
+let rvKey = null;
+function ratingMatches() {
+  return [...state.lists.matches].sort((a, b) => b.key.localeCompare(a.key));
+}
+function defaultRatingKey() {
+  const t = todayKey(), ms = ratingMatches();
+  const past = ms.find(m => m.key <= t);
+  return (past || ms[ms.length - 1] || {}).key || null;
+}
+function ratingFor(key) {
+  if (!state.ratings[key]) {
+    const players = {};
+    state.lists.players.forEach(p => { players[p] = { r: null, dnp: null, c: '' }; });
+    state.ratings[key] = { players, sentAt: null, changed: false };
+  }
+  const rec = state.ratings[key];
+  state.lists.players.forEach(p => { if (!rec.players[p]) rec.players[p] = { r: null, dnp: null, c: '' }; });
+  return rec;
+}
+// dnp: true/false once a coach taps it; null = follow the match log (not on the Log = didn't play).
+function isDnp(key, p) {
+  const x = ratingFor(key).players[p];
+  if (x.dnp === true || x.dnp === false) return x.dnp;
+  const f = state.lists.matches.find(m => m.key === key) || {};
+  return !!(f.played && f.played.length && !f.played.includes(p));
+}
+function renderRatings() {
+  document.getElementById('rvWho').textContent = state.coach ? 'Rating as ' + state.coach : '';
+  const sel = document.getElementById('rvMatch');
+  const ms = ratingMatches();
+  if (!rvKey || !ms.find(m => m.key === rvKey)) rvKey = defaultRatingKey();
+  sel.innerHTML = ms.map(m => `<option value="${m.key}"${m.key === rvKey ? ' selected' : ''}>${esc(prettyDate(m.key))} · ${esc(m.opponent)}</option>`).join('');
+  document.getElementById('rvGuideList').innerHTML = RATING_SCALE.map(([n, t, d]) => `<li><b>${n}</b> <b>${esc(t)}.</b> ${esc(d)}</li>`).join('');
+  const box = document.getElementById('rvPlayers');
+  if (!rvKey) { box.innerHTML = '<div class="empty">No fixtures yet. Add them to the Matches tab.</div>'; return; }
+  const f = ms.find(m => m.key === rvKey) || {};
+  document.getElementById('rvRated').textContent = (f.ratedBy && f.ratedBy.length ? 'Already sent by: ' + f.ratedBy.join(', ') : 'No ratings sent for this match yet') +
+    ((f.played && f.played.length) ? ' · players not on the match log are marked "Didn\'t play"' : '');
+  const rec = ratingFor(rvKey); save();
+  box.innerHTML = state.lists.players.map(p => {
+    const x = rec.players[p], dnp = isDnp(rvKey, p); const sc = x.r ? scaleBy[x.r] : null;
+    return `<div class="rp${dnp ? ' dnp' : x.r ? ' done' : ''}" data-p="${esc(p)}">
+      <div class="row1"><div class="name">${esc(p)}</div>
+        <button class="pill${dnp ? ' on' : ''}" data-act="dnp">Didn't play</button></div>
+      ${dnp ? '' : `<div class="lab">${sc ? `<b>${sc[0]} – ${esc(sc[1])}.</b> ${esc(sc[2])}` : 'Tap a rating'}</div>
+      <div class="nums">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-n="${n}" class="${x.r === n ? 'sel' : ''}">${n}</button>`).join('')}</div>
+      <div class="cmt">${x.c || x.showC ? `<input type="text" data-act="c" value="${esc(x.c)}" placeholder="Comment (optional)" autocomplete="off">` : '<button class="pill" data-act="addc">+ Comment</button>'}</div>`}
+    </div>`;
+  }).join('');
+  renderRatingBar();
+}
+function renderRatingBar() {
+  const rec = ratingFor(rvKey), ps = state.lists.players;
+  const dnp = ps.filter(p => isDnp(rvKey, p)).length, done = ps.filter(p => !isDnp(rvKey, p) && rec.players[p].r).length;
+  const todo = ps.length - dnp - done;
+  document.getElementById('rvProg').innerHTML = `<b>${done}</b> rated${todo ? ` · <b>${todo}</b> to go` : ''}${dnp ? ` · ${dnp} didn't play` : ''}`;
+  const st = document.getElementById('rvStatus');
+  if (!st.dataset.live) {
+    if (rec.sentAt) { st.className = 'status ' + (rec.changed ? 'err' : 'ok');
+      st.textContent = rec.changed ? 'Changed since you sent — send again to update the sheet.' : 'Sent ' + new Date(rec.sentAt).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '. You can change and resend any time.'; }
+    else { st.className = 'status'; st.textContent = ''; }
+  }
+}
+document.getElementById('rvMatch').onchange = e => { rvKey = e.target.value; document.getElementById('rvStatus').textContent = ''; renderRatings(); window.scrollTo(0, 0); };
+document.getElementById('rvPlayers').addEventListener('click', e => {
+  const card = e.target.closest('.rp'); if (!card) return;
+  const rec = ratingFor(rvKey), x = rec.players[card.dataset.p];
+  const nb = e.target.closest('[data-n]'), act = e.target.closest('[data-act]');
+  if (nb) { const n = Number(nb.dataset.n); x.r = x.r === n ? null : n; }
+  else if (act && act.dataset.act === 'dnp') { x.dnp = !isDnp(rvKey, card.dataset.p); }
+  else if (act && act.dataset.act === 'addc') { x.showC = true; }
+  else return;
+  if (rec.sentAt) rec.changed = true;
+  save();
+  const y = window.scrollY; renderRatings(); window.scrollTo(0, y);
+  if (act && act.dataset.act === 'addc') { const i = document.querySelector(`.rp[data-p="${CSS.escape(card.dataset.p)}"] input`); if (i) i.focus(); }
+});
+document.getElementById('rvPlayers').addEventListener('input', e => {
+  if (e.target.dataset.act !== 'c') return;
+  const card = e.target.closest('.rp'), rec = ratingFor(rvKey);
+  rec.players[card.dataset.p].c = e.target.value; if (rec.sentAt) rec.changed = true; save(); renderRatingBar();
+});
+document.getElementById('rvSend').onclick = async () => {
+  const st = document.getElementById('rvStatus');
+  if (!state.url) { st.className = 'status err'; st.textContent = "This phone isn't linked to the sheet yet (⚙ → Sheet link)."; return; }
+  if (!state.coach) { openWho(); return; }
+  const rec = ratingFor(rvKey), ps = state.lists.players;
+  const todo = ps.filter(p => !isDnp(rvKey, p) && !rec.players[p].r);
+  if (todo.length && !confirm(`${todo.join(', ')} ${todo.length > 1 ? 'have' : 'has'} no rating. Send the others anyway? (Mark anyone who didn't play as "Didn't play".)`)) return;
+  const ratings = ps.filter(p => !isDnp(rvKey, p) && rec.players[p].r).map(p => ({ player: p, rating: rec.players[p].r, comment: (rec.players[p].c || '').trim() }));
+  if (!ratings.length) { st.className = 'status err'; st.textContent = 'Nothing to send yet.'; return; }
+  st.dataset.live = '1'; st.className = 'status'; st.textContent = 'Sending…';
+  try {
+    const res = await fetch(state.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'addRatings', date: rvKey, coach: state.coach, ratings }) });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'The sheet said no');
+    rec.sentAt = Date.now(); rec.changed = false;
+    const f = state.lists.matches.find(m => m.key === rvKey); if (f) { f.ratedBy = [...new Set([...(f.ratedBy || []), state.coach])]; }
+    save();
+    st.className = 'status ok'; st.textContent = `Sent ${data.written} rating${data.written === 1 ? '' : 's'}${data.replaced ? ' (replaced your earlier ones)' : ''}. Thanks!`;
+    document.getElementById('rvRated').textContent = 'Already sent by: ' + (f ? f.ratedBy.join(', ') : state.coach);
+  } catch (err) {
+    st.className = 'status err';
+    st.textContent = navigator.onLine === false ? 'No signal. Your ratings are saved on the phone — send them later.' : "Couldn't send (" + err.message + "). They're still saved on the phone.";
+  } finally { delete st.dataset.live; }
+};
+document.getElementById('rvSettings').onclick = openSettings;
+
+// ---------- Start up ----------
+(function applySetupLink() {
+  const p = new URLSearchParams(location.search).get('setup');
+  if (p && /^https:\/\/script\.google\.com\//.test(p) && p !== state.url) { state.url = p; save(); }
+})();
+renderAll();
+renderView();
+if (!state.coach) openWho();
+else if (goalsEnabled() && !state.match.key) openSettings();
+if (state.url && navigator.onLine !== false) {
+  fetchLists().then(() => { if (!document.getElementById('whoSheet').classList.contains('hidden')) openWho(); renderAll(); if (state.view === 'ratings' || !goalsEnabled()) renderRatings(); }).catch(() => {});
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
