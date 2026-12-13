@@ -312,7 +312,7 @@
 
 <script>
 'use strict';
-const APP_VERSION = '1.2.7';
+const APP_VERSION = '1.2.8';
 const STORE_KEY = 'beedingGoalLog.v1';
 
 // Fallback lists, copied from the sheet's Lists and Matches tabs. "Refresh" replaces them.
@@ -900,9 +900,19 @@ renderAll();
 renderView();
 if (!state.coach) openWho();
 else if (goalsEnabled() && !state.match.key) openSettings();
-if (state.url && navigator.onLine !== false) {
-  fetchLists().then(() => { if (!document.getElementById('whoSheet').classList.contains('hidden')) openWho(); renderAll(); if (state.view === 'ratings' || !goalsEnabled()) renderRatings(); }).catch(() => {});
+// Pull the latest squad, coaches and fixtures from the sheet whenever the app is opened or
+// brought back to the front (at most every 2 minutes), so nobody has to press Refresh.
+function quietRefresh() {
+  if (!state.url || navigator.onLine === false) return;
+  if (state.lists.refreshedAt && Date.now() - state.lists.refreshedAt < 120000) return;
+  fetchLists().then(() => {
+    if (!document.getElementById('whoSheet').classList.contains('hidden')) openWho();
+    renderAll();
+    if (!document.getElementById('ratingsView').classList.contains('hidden')) { const y = window.scrollY; renderRatings(); window.scrollTo(0, y); }
+  }).catch(() => {});
 }
+quietRefresh();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') quietRefresh(); });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
