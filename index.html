@@ -312,7 +312,7 @@
 
 <script>
 'use strict';
-const APP_VERSION = '1.2.8';
+const APP_VERSION = '1.2.9';
 const STORE_KEY = 'beedingGoalLog.v1';
 
 // Fallback lists, copied from the sheet's Lists and Matches tabs. "Refresh" replaces them.
@@ -914,7 +914,12 @@ function quietRefresh() {
 quietRefresh();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') quietRefresh(); });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // When a new version takes over, reload once so it shows straight away.
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+}
 </script>
 </body>
 </html>
