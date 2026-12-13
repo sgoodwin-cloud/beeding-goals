@@ -177,7 +177,7 @@
   <label class="field" for="rvMatch">Match</label>
   <select id="rvMatch"></select>
   <div class="hint" id="rvRated"></div>
-  <details class="guide" id="rvGuide">
+  <details class="guide" id="rvGuide" open>
     <summary>What the numbers mean</summary>
     <ol id="rvGuideList"></ol>
     <div class="rules">Six is where everyone starts; move up or down from there. It's an absolute scale: judge the standard of play, not the player's usual level. Effort and attitude count as well as skill. Don't mark anyone down for a goalkeeper error or defensive mistake we wouldn't normally put against a player.</div>
@@ -283,7 +283,7 @@
 
 <script>
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 const STORE_KEY = 'beedingGoalLog.v1';
 
 // Fallback lists, copied from the sheet's Lists and Matches tabs. "Refresh" replaces them.
