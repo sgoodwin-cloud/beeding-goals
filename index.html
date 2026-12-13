@@ -127,6 +127,15 @@
   .whoami { color: var(--muted); font-size: 13px; }
   #whoSheet { z-index: 20; }
   .coach-opt { display: block; width: 100%; text-align: left; padding: 16px; margin-bottom: 8px; border-radius: 12px; background: var(--card); border: 1.5px solid var(--line); font-size: 18px; font-weight: 700; }
+  .result { position: fixed; inset: 0; z-index: 40; background: rgba(17,17,17,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .result .box { background: #fff; border-radius: 20px; padding: 24px 20px 18px; width: 100%; max-width: 360px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  .result .ic { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 800; color: #fff; }
+  .result.ok .ic { background: var(--for); }
+  .result.err .ic { background: var(--against); }
+  .result h2 { margin: 0 0 6px; font-size: 22px; }
+  .result p { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+  .result .btns { display: grid; gap: 8px; }
+  .btn.busy { opacity: .7; pointer-events: none; }
   .toast { position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 24px); transform: translateX(-50%); background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 30; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 </style>
 </head>
@@ -195,6 +204,19 @@
   <button data-view="goals" id="tabGoals">Goals</button>
   <button data-view="ratings" id="tabRatings">Ratings</button>
 </nav>
+
+<!-- Send result -->
+<div class="result hidden" id="resultBox" role="alertdialog" aria-modal="true">
+  <div class="box">
+    <div class="ic" id="resIcon">✓</div>
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <div class="btns">
+      <button class="btn" id="resRetry">Try again</button>
+      <button class="btn secondary" id="resOk">OK</button>
+    </div>
+  </div>
+</div>
 
 <!-- Who are you -->
 <div class="sheet hidden" id="whoSheet">
@@ -284,7 +306,7 @@
 
 <script>
 'use strict';
-const APP_VERSION = '1.2.5';
+const APP_VERSION = '1.2.6';
 const STORE_KEY = 'beedingGoalLog.v1';
 
 // Fallback lists, copied from the sheet's Lists and Matches tabs. "Refresh" replaces them.
@@ -591,26 +613,29 @@ function rowsForSheet() {
 async function sendToSheet(replace) {
   const m = state.match, st = document.getElementById('sendStatus');
   st.dataset.live = '1';
-  if (!state.url) { st.className = 'status err'; st.textContent = 'Add the Apps Script URL in ⚙ first, or use Copy rows.'; return; }
+  if (!state.url) { showResult(false, 'Not sent', 'Add the Apps Script URL in ⚙ first, or use Copy rows.'); return; }
   if (!m.events.length) { st.className = 'status err'; st.textContent = 'No goals to send.'; return; }
   const pending = m.events.filter(isPending).length;
   if (!replace && pending && !confirm(`${pending} goal${pending > 1 ? 's are' : ' is'} missing details. Send anyway? You can fill the gaps in the sheet.`)) return;
   st.className = 'status'; st.textContent = 'Sending…';
+  const gbtn = document.getElementById('btnSend'); setBusy(gbtn, true, 'Sending…');
   try {
     const res = await fetch(state.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'addEvents', date: m.key, replace: !!replace, events: rowsForSheet() }) });
     const data = await res.json();
     if (!data.ok && data.error === 'exists') {
-      if (confirm(`The Events tab already has ${data.count} goal${data.count > 1 ? 's' : ''} for ${prettyDate(m.key)}. Replace them with what's on the phone?`)) return sendToSheet(true);
+      if (confirm(`The Events tab already has ${data.count} goal${data.count > 1 ? 's' : ''} for ${prettyDate(m.key)}. Replace them with what's on the phone?`)) { setBusy(gbtn, false); return sendToSheet(true); }
       st.className = 'status'; st.textContent = 'Not sent — nothing changed in the sheet.'; return;
     }
     if (!data.ok) throw new Error(data.error || 'The sheet said no');
     m.sentAt = Date.now(); m.changedSinceSend = false; save();
     st.className = 'status ok'; st.textContent = `Sent ${data.written} goal${data.written === 1 ? '' : 's'} to the Events tab${data.replaced ? ` (replaced ${data.replaced})` : ''}.`;
+    showResult(true, 'Goals sent', `${data.written} goal${data.written === 1 ? '' : 's'} for ${m.opponent} ${data.written === 1 ? 'is' : 'are'} now on the Events tab${data.replaced ? ', replacing the earlier ones' : ''}.`);
   } catch (err) {
     st.className = 'status err';
-    st.textContent = navigator.onLine === false ? 'No signal. Everything is saved on the phone — send it later, or use Copy rows.' : 'Couldn\'t send (' + err.message + '). It\'s all still saved on the phone.';
-  } finally { delete st.dataset.live; }
+    st.textContent = 'Not sent yet — everything is saved on this phone. You can also use Copy rows.';
+    showResult(false, 'Goals not sent', failText(err), () => sendToSheet(!!state.match.sentAt));
+  } finally { delete st.dataset.live; setBusy(gbtn, false); }
 }
 async function copyRows() {
   const m = state.match;
@@ -638,6 +663,28 @@ document.getElementById('btnAgainst').onclick = () => addGoal('against');
 document.getElementById('btnSettings').onclick = openSettings;
 document.getElementById('eventList').addEventListener('click', e => { const r = e.target.closest('.ev'); if (r) openGoal(r.dataset.id); });
 
+
+let resultRetry = null;
+function showResult(ok, title, text, retry) {
+  const box = document.getElementById('resultBox');
+  box.className = 'result ' + (ok ? 'ok' : 'err');
+  document.getElementById('resIcon').textContent = ok ? '✓' : '!';
+  document.getElementById('resTitle').textContent = title;
+  document.getElementById('resText').textContent = text;
+  resultRetry = retry || null;
+  document.getElementById('resRetry').classList.toggle('hidden', !retry);
+  document.getElementById('resOk').className = 'btn' + (retry ? ' secondary' : '');
+}
+document.getElementById('resOk').onclick = () => { document.getElementById('resultBox').classList.add('hidden'); resultRetry = null; };
+document.getElementById('resRetry').onclick = () => { const r = resultRetry; document.getElementById('resultBox').classList.add('hidden'); resultRetry = null; if (r) r(); };
+function setBusy(btn, busy, label) {
+  if (busy) { btn.dataset.label = btn.textContent; btn.textContent = label; btn.classList.add('busy'); }
+  else { btn.textContent = btn.dataset.label || btn.textContent; btn.classList.remove('busy'); }
+}
+function failText(err) {
+  if (navigator.onLine === false) return 'No signal. Nothing has been lost — it\'s all saved on this phone. Try again when you have signal.';
+  return 'The sheet replied: ' + (err && err.message ? err.message : 'unknown problem') + '. Nothing has been lost — it\'s all saved on this phone.';
+}
 
 let toastTimer;
 function toast(msg) {
@@ -792,14 +839,15 @@ document.getElementById('rvPlayers').addEventListener('input', e => {
 });
 document.getElementById('rvSend').onclick = async () => {
   const st = document.getElementById('rvStatus');
-  if (!state.url) { st.className = 'status err'; st.textContent = "This phone isn't linked to the sheet yet (⚙ → Sheet link)."; return; }
+  if (!state.url) { showResult(false, 'Not sent', "This phone isn't linked to the team sheet yet. Ask Stuart for the setup link, or add it in ⚙."); return; }
   if (!state.coach) { openWho(); return; }
   const rec = ratingFor(rvKey), ps = state.lists.players;
   const todo = ps.filter(p => !isDnp(rvKey, p) && !rec.players[p].r);
   if (todo.length && !confirm(`${todo.join(', ')} ${todo.length > 1 ? 'have' : 'has'} no rating yet. Send the others anyway? (Mark anyone who didn't play as "Didn't play".)`)) return;
   const ratings = ps.filter(p => !isDnp(rvKey, p) && rec.players[p].r).map(p => ({ player: p, rating: rec.players[p].r, comment: (rec.players[p].c || '').trim() }));
-  if (!ratings.length) { st.className = 'status err'; st.textContent = 'Nothing to send yet.'; return; }
-  st.dataset.live = '1'; st.className = 'status'; st.textContent = 'Sending…';
+  if (!ratings.length) { showResult(false, 'Nothing to send', 'Tap a rating for each player who played first.'); return; }
+  const btn = document.getElementById('rvSend');
+  st.dataset.live = '1'; st.className = 'status'; st.textContent = 'Sending…'; setBusy(btn, true, 'Sending…');
   try {
     const res = await fetch(state.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'addRatings', date: rvKey, coach: state.coach, ratings }) });
@@ -808,12 +856,14 @@ document.getElementById('rvSend').onclick = async () => {
     rec.sentAt = Date.now(); rec.changed = false;
     const f = state.lists.matches.find(m => m.key === rvKey); if (f) { f.ratedBy = [...new Set([...(f.ratedBy || []), state.coach])]; }
     save();
-    st.className = 'status ok'; st.textContent = `Sent ${data.written} rating${data.written === 1 ? '' : 's'}${data.replaced ? ' (replaced your earlier ones)' : ''}. Thanks!`;
+    st.className = 'status ok'; st.textContent = `Sent ${data.written} rating${data.written === 1 ? '' : 's'}${data.replaced ? ' (replaced your earlier ones)' : ''}.`;
+    showResult(true, 'Ratings sent', `${data.written} rating${data.written === 1 ? '' : 's'} for ${f ? f.opponent : 'this match'} ${data.written === 1 ? 'is' : 'are'} now in the sheet${data.replaced ? ', replacing the ones you sent before' : ''}. Thanks!`);
     document.getElementById('rvRated').textContent = 'Already sent by: ' + (f ? f.ratedBy.join(', ') : state.coach);
   } catch (err) {
     st.className = 'status err';
-    st.textContent = navigator.onLine === false ? 'No signal. Your ratings are saved on the phone — send them later.' : "Couldn't send (" + err.message + "). They're still saved on the phone.";
-  } finally { delete st.dataset.live; }
+    st.textContent = 'Not sent yet — your ratings are saved on this phone.';
+    showResult(false, 'Ratings not sent', failText(err), () => document.getElementById('rvSend').click());
+  } finally { delete st.dataset.live; setBusy(btn, false); }
 };
 document.getElementById('rvSettings').onclick = openSettings;
 
