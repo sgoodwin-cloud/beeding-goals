@@ -46,7 +46,7 @@ Installed from GitHub Pages to the iPhone home screen, the same route as Swipe S
 
 ## Ratings
 
-- Pick the match (it defaults to the latest one). Every player starts on 6; tap a different number only for players whose game was better or worse than solid. The description for that number appears as you tap. **What the numbers mean** shows the full scale and the rules of thumb.
+- Pick the match (it defaults to the latest one), then tap 1–10 for each player. Nothing is pre-selected; each card reminds you that 6 is the normal score for a solid game. The description for that number appears as you tap. **What the numbers mean** shows the full scale and the rules of thumb.
 - **Didn't play:** if the match is already on the Log tab, anyone without a spell there starts as Didn't play. Otherwise everyone starts as playing. Tap to change it either way.
 - **Send ratings** writes one row per player to the Ratings tab (Date, Coach, Player, Rating, Comment, Sent at). Sending again replaces that coach's rows for that match. Players marked Didn't play aren't sent.
 - Coaches can't see each other's ratings in the app. The app only shows who has already sent ratings for each match.
