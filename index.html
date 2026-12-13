@@ -125,6 +125,7 @@
   .rbar .prog b { color: var(--ink); }
   #ratingsView { padding-bottom: 70px; }
   .whoami { color: var(--muted); font-size: 13px; }
+  #whoSheet { z-index: 20; }
   .coach-opt { display: block; width: 100%; text-align: left; padding: 16px; margin-bottom: 8px; border-radius: 12px; background: var(--card); border: 1.5px solid var(--line); font-size: 18px; font-weight: 700; }
   .toast { position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 24px); transform: translateX(-50%); background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 30; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 </style>
@@ -283,7 +284,7 @@
 
 <script>
 'use strict';
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.2';
 const STORE_KEY = 'beedingGoalLog.v1';
 
 // Fallback lists, copied from the sheet's Lists and Matches tabs. "Refresh" replaces them.
