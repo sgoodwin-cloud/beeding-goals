@@ -178,7 +178,7 @@
   <label class="field" for="rvMatch">Match</label>
   <select id="rvMatch"></select>
   <div class="hint" id="rvRated"></div>
-  <details class="guide" id="rvGuide" open>
+  <details class="guide" id="rvGuide">
     <summary>What the numbers mean</summary>
     <ol id="rvGuideList"></ol>
     <div class="rules">Everyone starts on 6; move a player up or down only if their game was better or worse than solid. It's an absolute scale: judge the standard of play, not the player's usual level. Effort and attitude count as well as skill. Don't mark anyone down for a goalkeeper error or defensive mistake we wouldn't normally put against a player.</div>
@@ -284,7 +284,7 @@
 
 <script>
 'use strict';
-const APP_VERSION = '1.2.3';
+const APP_VERSION = '1.2.4';
 const STORE_KEY = 'beedingGoalLog.v1';
 
 // Fallback lists, copied from the sheet's Lists and Matches tabs. "Refresh" replaces them.
@@ -754,7 +754,7 @@ function renderRatings() {
     return `<div class="rp${dnp ? ' dnp' : r !== DEFAULT_RATING ? ' done' : ''}" data-p="${esc(p)}">
       <div class="row1"><div class="name">${esc(p)}</div>
         <button class="pill${dnp ? ' on' : ''}" data-act="dnp">Didn't play</button></div>
-      ${dnp ? '' : `<div class="lab"><b>${sc[0]} – ${esc(sc[1])}.</b> ${esc(sc[2])}</div>
+      ${dnp ? '' : `<div class="lab">${x.r == null ? 'Tap a rating. The normal score for a solid game is <b>6</b>.' : `<b>${sc[0]} – ${esc(sc[1])}.</b> ${esc(sc[2])}`}</div>
       <div class="nums">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-n="${n}" class="${r === n ? 'sel' : ''}">${n}</button>`).join('')}</div>
       <div class="cmt">${x.c || x.showC ? `<input type="text" data-act="c" value="${esc(x.c)}" placeholder="Comment (optional)" autocomplete="off">` : '<button class="pill" data-act="addc">+ Comment</button>'}</div>`}
     </div>`;
